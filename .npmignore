@@ -1,0 +1,23 @@
+# As DLLs do CliSiTef NÃO são distribuídas no pacote — o usuário informa a pasta.
+dlls/
+
+# Fontes e build de desenvolvimento (publicamos apenas dist/)
+src/
+examples/
+tsconfig.json
+*.tsbuildinfo
+
+# Configs e arquivos de dev
+.gitignore
+.editorconfig
+.vscode/
+.idea/
+CLAUDE.md
+
+# Logs e temporários gerados em runtime
+*.log
+CliSiTef.log
+*.tmp
+
+# Mapas de declaração/sourcemaps são mantidos? Não — só o necessário p/ runtime.
+dist/**/*.map

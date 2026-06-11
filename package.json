@@ -1,0 +1,42 @@
+{
+  "name": "clisitef",
+  "version": "0.1.0",
+  "description": "Biblioteca Node.js/TypeScript para integração TEF via CliSiTef (Software Express) usando koffi (FFI). Carrega a DLL de 32 ou 64 bits conforme a arquitetura do processo e oferece controle completo do fluxo interativo de pagamento com a maquineta/pinpad.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "author": {
+    "name": "Aluciney Wanderley",
+    "email": "aluciney.wanderley@gmail.com"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -w -p tsconfig.json",
+    "clean": "rimraf dist",
+    "example:venda": "ts-node examples/venda.ts"
+  },
+  "keywords": [
+    "tef",
+    "clisitef",
+    "sitef",
+    "softwareexpress",
+    "pagamento",
+    "pinpad",
+    "maquineta",
+    "koffi",
+    "ffi"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "win32"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "koffi": "^2.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0"
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dlls/
+*.log
+CliSiTef.log
+*.tmp
+.DS_Store

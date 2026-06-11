@@ -6,7 +6,8 @@
   "types": "dist/index.d.ts",
   "author": {
     "name": "Aluciney Wanderley",
-    "email": "aluciney.wanderley@gmail.com"
+    "email": "aluciney.wanderley@gmail.com",
+    "url": "https://github.com/Aluciney/clisitef.git"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

@@ -110,6 +110,9 @@ export interface TransactionParams {
   parametrosAdicionais?: string;
 }
 
+/** Parâmetros de transação sem a `funcao` (usado pelos helpers que já a fixam). */
+export type TransacaoParams = Omit<TransactionParams, 'funcao'>;
+
 /** Resultado final de uma transação. */
 export interface TransactionResult {
   /** Código de retorno final (0 = sucesso). */

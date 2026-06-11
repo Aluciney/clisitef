@@ -121,6 +121,22 @@ Mapeia `ConfiguraIntSiTefInterativoEx`. Lança erro se o retorno ≠ 0.
 - `params.cupomFiscal?`, `dataFiscal?` (AAAAMMDD), `horaFiscal?` (HHMMSS),
   `operador?`, `parametrosAdicionais?`.
 
+### Helpers de transação (atalhos sobre `transacao`)
+Todos têm a forma `(params?, handler?) => Promise<TransactionResult>`, onde
+`params` é igual ao de `transacao` **sem** `funcao` (`TransacaoParams`):
+
+| método | função | uso |
+|---|---|---|
+| `cancelamento(params?, handler?)` | 200 | cancelar/estornar uma venda (informe valor/data/NSU originais pelo fluxo) |
+| `reimpressao(params?, handler?)` | 112 | reimprimir comprovante |
+| `fechamento(params?, handler?)` | 999 | fechamento de lote/dia |
+| `administrativo(params?, handler?)` | 110 | menu de funções gerenciais |
+
+```ts
+await tef.cancelamento({ valor: 10.5, operador: 'CAIXA01' }, handler);
+await tef.fechamento({}, handler);
+```
+
 ### `InteractionHandler` (todos opcionais)
 | callback | comandos CliSiTef | retorno esperado |
 |---|---|---|
@@ -144,8 +160,33 @@ Mapeia `ConfiguraIntSiTefInterativoEx`. Lança erro se o retorno ≠ 0.
 - `confirmar(cupom?, data?, hora?)` — `FinalizaTransacaoSiTefInterativo(1, ...)` (só se sucesso).
 - `desfazer(cupom?, data?, hora?)` — `FinalizaTransacaoSiTefInterativo(0, ...)`.
 
-### `mensagemPinpad(texto)`
-`EscreveMensagemPermanentePinPad` (se disponível na DLL).
+### `mensagemPinpad(texto, opts?)`
+`EscreveMensagemPermanentePinPad` (se disponível na DLL). Mensagem **de runtime**.
+- `opts.centralizar` — centraliza cada linha (`|` quebra linha). `opts.largura` (default 16).
+- Mensagem vazia (`''`) limpa o display.
+
+### Mensagem padrão de repouso (`CliSiTef.ini`)
+A mensagem de repouso do pinpad vem da chave `[PinPad] MensagemPadrao` do
+`CliSiTef.ini` e é aplicada pela própria CliSiTef (não passa por `mensagemPinpad`).
+Para defini-la (com centralização opcional), edite o `.ini` **antes** de
+`configure()`:
+
+```ts
+import { definirMensagemPadrao, lerMensagemPadrao } from 'clisitef';
+
+definirMensagemPadrao('C:/clisitef/CliSiTef.ini', 'Ambar Energia|Bem-vindo', {
+  centralizar: true, // largura: 16 (default)
+});
+lerMensagemPadrao('C:/clisitef/CliSiTef.ini'); // -> "  Ambar Energia|   Bem-vindo"
+```
+
+A edição preserva a estrutura/comentários do arquivo e respeita o encoding
+Latin-1. Cria a seção/chave se não existirem (`criarSeNaoExistir: false` para
+exigir que o arquivo já exista).
+
+> ⚠️ Alguns modelos de pinpad **removem espaços à esquerda** ao exibir a
+> `MensagemPadrao` do `.ini`. Se a centralização não aparecer no seu equipamento,
+> use a mensagem de runtime `tef.mensagemPinpad(texto, { centralizar: true })`.
 
 ---
 

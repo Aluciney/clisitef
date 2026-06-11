@@ -32,6 +32,8 @@ Pipeline em camadas, de baixo para cima:
 - `src/types.ts` — `InteractionHandler`, params e `TransactionResult`. O `InteractionHandler` é o contrato pelo qual o consumidor controla o pagamento.
 - `src/constants.ts` — enums espelhando as tabelas oficiais (funções, comandos, TipoCampo, retornos).
 - `src/encoding.ts` — conversão de strings Latin-1 (ver abaixo).
+- `src/pinpad.ts` — formatação de display (`centralizarPinpad`, 16 colunas, `|`). Sem dependência de FFI — pode ser importado isolado.
+- `src/ini.ts` — leitura/escrita do `CliSiTef.ini` preservando estrutura/comentários (Latin-1). `definirMensagemPadrao`/`lerMensagemPadrao` atuam na chave `[PinPad] MensagemPadrao` (mensagem de repouso aplicada pela CliSiTef, distinta da `mensagemPinpad` de runtime).
 - `src/index.ts` — superfície pública.
 
 ### O modelo interativo do CliSiTef (entender isto primeiro)

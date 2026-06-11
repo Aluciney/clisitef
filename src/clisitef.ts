@@ -11,44 +11,25 @@ import {
   Finalizacao,
   RET_CONTINUA,
   SiTefCommand,
+  SiTefFunction,
   describeReturnCode,
 } from './constants';
 import { fromCBuffer, toCString, writeCString } from './encoding';
 import { LoadOptions, LoadedLibrary, loadCliSiTef } from './native';
+import { PINPAD_LARGURA, centralizarPinpad } from './pinpad';
 import {
   CliSiTefConfig,
   ClearTarget,
   ControlSignal,
   DisplayTarget,
   InteractionHandler,
+  TransacaoParams,
   TransactionParams,
   TransactionResult,
 } from './types';
 
 /** Tamanho do buffer de troca (array[0..20000] na referência oficial). */
 const BUFFER_SIZE = 20 * 1024;
-
-/** Largura padrão do display do pinpad (colunas por linha). */
-export const PINPAD_LARGURA = 16;
-
-/**
- * Centraliza uma mensagem para o display do pinpad. Cada linha (separada por `|`)
- * é centralizada dentro de `largura` colunas via espaços à esquerda. Linhas mais
- * longas que a largura são truncadas. Mantém os separadores `|`.
- *
- * @example centralizarPinpad('Ambar Energia|Bem-vindo') // -> ' Ambar Energia|   Bem-vindo'
- */
-export function centralizarPinpad(texto: string, largura = PINPAD_LARGURA): string {
-  return texto
-    .split('|')
-    .map((linha) => {
-      const l = linha.trim();
-      if (l.length >= largura) return l.slice(0, largura);
-      const esquerda = Math.floor((largura - l.length) / 2);
-      return ' '.repeat(esquerda) + l;
-    })
-    .join('|');
-}
 
 export interface CliSiTefOptions extends LoadOptions {}
 
@@ -121,6 +102,41 @@ export class CliSiTef {
     } finally {
       this.inTransaction = false;
     }
+  }
+
+  /**
+   * Cancelamento de transação (função 200). Geralmente requer o valor, a data e
+   * o NSU/comprovante da venda original — coletados via fluxo interativo.
+   */
+  cancelamento(
+    params: TransacaoParams = {},
+    handler: InteractionHandler = {},
+  ): Promise<TransactionResult> {
+    return this.transacao({ ...params, funcao: SiTefFunction.Cancelamento }, handler);
+  }
+
+  /** Reimpressão de comprovante (função 112). */
+  reimpressao(
+    params: TransacaoParams = {},
+    handler: InteractionHandler = {},
+  ): Promise<TransactionResult> {
+    return this.transacao({ ...params, funcao: SiTefFunction.Reimpressao }, handler);
+  }
+
+  /** Fechamento de lote/dia (função 999). */
+  fechamento(
+    params: TransacaoParams = {},
+    handler: InteractionHandler = {},
+  ): Promise<TransactionResult> {
+    return this.transacao({ ...params, funcao: SiTefFunction.Fechamento }, handler);
+  }
+
+  /** Menu de funções administrativas/gerenciais (função 110). */
+  administrativo(
+    params: TransacaoParams = {},
+    handler: InteractionHandler = {},
+  ): Promise<TransactionResult> {
+    return this.transacao({ ...params, funcao: SiTefFunction.Administrativo }, handler);
   }
 
   private async run(

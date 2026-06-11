@@ -26,8 +26,11 @@
  * }
  * ```
  */
-export { CliSiTef, centralizarPinpad, PINPAD_LARGURA } from './clisitef';
+export { CliSiTef } from './clisitef';
 export type { CliSiTefOptions } from './clisitef';
+export { centralizarPinpad, PINPAD_LARGURA } from './pinpad';
+export { definirMensagemPadrao, lerMensagemPadrao } from './ini';
+export type { MensagemPadraoOptions } from './ini';
 export { loadCliSiTef } from './native';
 export type { NativeFunctions, LoadedLibrary, LoadOptions } from './native';
 export * from './constants';

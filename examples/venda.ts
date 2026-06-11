@@ -54,7 +54,7 @@ async function main() {
         menu: async (req) => {
           if (cancelado) return 'cancelar';
           console.log('  Opções:');
-          req.opcoes.forEach((o) => console.log('   ', o));
+          req.opcoes.forEach((o) => console.log('   ', `${o.id}:`, o.label));
           const r = (await rl.question('Escolha (número, ou "c" p/ cancelar): ')).trim();
           return r.toLowerCase() === 'c' ? 'cancelar' : r;
         },

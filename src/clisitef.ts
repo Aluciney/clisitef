@@ -23,6 +23,7 @@ import {
   ControlSignal,
   DisplayTarget,
   InteractionHandler,
+  MenuOption,
   TransacaoParams,
   TransactionParams,
   TransactionResult,
@@ -425,10 +426,25 @@ function formatValor(valor: string | number | undefined): string {
   return valor;
 }
 
-/** Separa as opções de um menu (melhor esforço: NUL, depois quebras de linha). */
-function parseMenu(raw: string): string[] {
-  const parts = raw.includes('\0') ? raw.split('\0') : raw.split(/\r?\n/);
-  return parts.map((p) => p.trim()).filter((p) => p.length > 0);
+/**
+ * Separa as opções de um menu (melhor esforço). A CliSiTef costuma devolver no
+ * formato `id:label;id:label;` (ex.: `1:A Vista;2:Parcelado pelo Estabelecimento;`),
+ * mas também pode usar NUL ou quebras de linha como separador. Cada opção é
+ * devolvida como `{ id, label }`; quando não há prefixo `id:`, o id assume a
+ * posição (1-indexado). `raw` continua disponível em `MenuRequest`.
+ */
+function parseMenu(raw: string): MenuOption[] {
+  const sep = raw.includes('\0') ? '\0' : raw.includes(';') ? ';' : /\r?\n/;
+  return raw
+    .split(sep)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0)
+    .map((p, i) => {
+      const m = p.match(/^(\d+):(.*)$/);
+      return m
+        ? { id: Number(m[1]), label: m[2].trim() }
+        : { id: i + 1, label: p };
+    });
 }
 
 /** Data/hora fiscal atuais nos formatos AAAAMMDD / HHMMSS. */

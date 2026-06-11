@@ -44,13 +44,21 @@ export interface FieldRequest {
   tamanhoMaximo: number;
 }
 
+/** Uma opção de menu já parseada. */
+export interface MenuOption {
+  /** Id da opção, conforme enviado pela CliSiTef (valor a devolver na seleção). */
+  id: number;
+  /** Texto da opção (sem o prefixo `id:`). */
+  label: string;
+}
+
 /** Requisição de seleção em menu (comandos 21/42). */
 export interface MenuRequest {
   command: SiTefCommand;
   /** Texto bruto do menu (conteúdo do buffer). */
   raw: string;
-  /** Opções já separadas (melhor esforço). */
-  opcoes: string[];
+  /** Opções já separadas (melhor esforço), com id e label. */
+  opcoes: MenuOption[];
 }
 
 /** Resposta de coleta: dado (string) ou sinal de controle. */

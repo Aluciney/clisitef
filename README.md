@@ -60,7 +60,7 @@ Dependências: `koffi` (runtime), `typescript`/`@types/node` (dev).
 ## Uso
 
 ```ts
-import { CliSiTef, SiTefFunction, SiTefField } from 'clisitef';
+import { CliSiTef, SiTefFunction, SiTefField } from 'clisitef-dll';
 
 const tef = new CliSiTef({
   dllDir: 'C:/clisitef',              // pasta com as DLLs (obrigatório)
@@ -172,7 +172,7 @@ Para defini-la (com centralização opcional), edite o `.ini` **antes** de
 `configure()`:
 
 ```ts
-import { definirMensagemPadrao, lerMensagemPadrao } from 'clisitef';
+import { definirMensagemPadrao, lerMensagemPadrao } from 'clisitef-dll';
 
 definirMensagemPadrao('C:/clisitef/CliSiTef.ini', 'Ambar Energia|Bem-vindo', {
   centralizar: true, // largura: 16 (default)

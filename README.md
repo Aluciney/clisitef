@@ -73,28 +73,33 @@ tef.configure({
   numeroTerminal: 'AMB00001',
 });
 
-const r = await tef.transacao(
-  { funcao: SiTefFunction.Credito, valor: 10.5, operador: 'CAIXA01' },
-  {
-    onMessage: (m) => console.log(`[${m.target}] ${m.text}`),
-    onField:   (f) => console.log(`campo ${f.type} = ${f.value}`),
-    confirm:   (msg) => true,                 // responde sim/não
-    menu:      (req) => 0,                     // escolhe opção
-    field:     (req) => '...',                 // digita um campo (ou 'cancelar')
-    waitKey:   () => {},
-    interrupt: () => false,
-  },
-);
+try {
+  const r = await tef.transacao(
+    { funcao: SiTefFunction.Credito, valor: 10.5, operador: 'CAIXA01' },
+    {
+      onMessage: (m) => console.log(`[${m.target}] ${m.text}`),
+      onField:   (f) => console.log(`campo ${f.type} = ${f.value}`),
+      confirm:   (msg) => true,                 // responde sim/não
+      menu:      (req) => 0,                     // escolhe opção
+      field:     (req) => '...',                 // digita um campo (ou 'cancelar')
+      waitKey:   () => {},
+      interrupt: () => false,
+    },
+  );
 
-if (r.sucesso) {
-  console.log('NSU:', r.campo(SiTefField.NsuSiTef));
-  console.log('Autorização:', r.campo(SiTefField.CodigoAutorizacao));
-  r.confirmar();                       // após imprimir o comprovante
-} else {
-  console.error(r.returnCode, r.descricao);
+  if (r.sucesso) {
+    console.log('NSU:', r.campo(SiTefField.NsuSiTef));
+    console.log('Autorização:', r.campo(SiTefField.CodigoAutorizacao));
+    r.confirmar();                       // após imprimir o comprovante
+  } else {
+    console.error(r.returnCode, r.descricao);
+  }
+} catch (err) {
+  // Um callback lançou: a transação já foi abortada limpa; só tratamos o erro.
+  console.error('Transação abortada:', err);
+} finally {
+  tef.close();
 }
-
-tef.close();
 ```
 
 Exemplo interativo completo (com readline): [`examples/venda.ts`](examples/venda.ts).
@@ -153,6 +158,13 @@ await tef.fechamento({}, handler);
 > Callbacks de coleta não implementados assumem `'cancelar'` (o loop nunca trava).
 > `'voltar'` → `Continua = 1` (campo anterior); `'cancelar'` → `Continua = -1` (encerra).
 
+> **Cancelar é com `'cancelar'`, não fechando recursos.** Para abortar a transação,
+> faça um callback **retornar `'cancelar'`** — o loop manda o sinal `Encerra` ao SiTef
+> e sai limpo. **Não** feche recursos usados pelos callbacks (ex.: `readline`) por
+> baixo do loop: o próximo comando da DLL chamaria o callback de novo e ele lançaria
+> (ex.: `ERR_USE_AFTER_CLOSE`). Use um flag de cancelamento que faça os callbacks
+> retornarem `'cancelar'`.
+
 ### `TransactionResult`
 - `returnCode`, `sucesso`, `descricao`.
 - `campos: { type, value }[]` — todos os campos de resultado.
@@ -203,6 +215,11 @@ documentação oficial.)
 - **Confirmação obrigatória:** transações de cartão ficam *pendentes* no SiTef até
   você chamar `confirmar()` (após imprimir o comprovante) ou `desfazer()`. Não deixe
   de finalizar.
+- **Erro em callback aborta limpo:** se um callback do `InteractionHandler` lançar
+  exceção durante a transação, a lib encerra o fluxo interativo (sinal `Encerra`, sem
+  deixar a transação pendente no SiTef) e a Promise de `transacao()` **rejeita** com
+  um erro claro (a exceção original fica em `.cause`). Por isso, envolva a chamada em
+  `try/catch`.
 - **`CliSiTef.ini`** é lido do diretório de trabalho do processo. Ajuste porta do
   pinpad, logs etc. (há exemplos em `dlls/.../CliSiTef.ini`).
 - **Encoding:** strings trafegam em Latin-1/Windows-1252 (acentuação preservada

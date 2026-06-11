@@ -43,11 +43,13 @@ A API nativa é uma **máquina de estados dirigida por comandos**, não chamadas
 1. `configure()` → `ConfiguraIntSiTefInterativoEx` (uma vez).
 2. `transacao()` → `IniciaFuncaoSiTefInterativo`. Se o retorno for `10000` (`RET_CONTINUA`), entra no loop.
 3. Loop: chama `ContinuaFuncaoSiTefInterativo` repetidamente **enquanto o retorno for `10000`**. A cada volta a DLL devolve um **`Comando`** (ver `SiTefCommand`) dizendo o que fazer: exibir mensagem, coletar campo, mostrar menu, sim/não, ou gravar um campo de resultado (`Comando = 0`).
-4. `run()` traduz cada comando em um callback do `InteractionHandler`. Para coletas, a resposta do handler é escrita de volta no `buffer` e o parâmetro `Continua` controla a navegação: `0` prossegue, `1` volta (`'voltar'`), `-1` encerra (`'cancelar'`).
+4. `run()` traduz cada comando em um callback do `InteractionHandler` via `dispatchCommand()` (o `switch` por comando). Para coletas, a resposta do handler é escrita de volta no `buffer` e o parâmetro `Continua` controla a navegação: `0` prossegue, `1` volta (`'voltar'`), `-1` encerra (`'cancelar'`).
 5. Quando o retorno ≠ `10000`, o loop acaba e esse valor é o código de resultado (`0` = sucesso).
 6. `result.confirmar()` / `result.desfazer()` → `FinalizaTransacaoSiTefInterativo`.
 
 Callbacks de coleta não implementados assumem `'cancelar'` por padrão — isso é proposital para o loop **nunca travar** esperando input que não virá.
+
+**Erro lançado por callback = abort limpo.** A chamada de `dispatchCommand()` no loop é envolvida em `try/catch`. Se um callback lançar, `run()` chama `abortInteractive()` (envia `Continua = -1`/`Encerra` em loop até a DLL parar de retornar `10000`, com cap de 100 iterações) para **não deixar a transação pendente no SiTef**, e então **rejeita** a Promise de `transacao()` com erro claro (a exceção original em `.cause`). Isso evita que um throw vaze no meio do loop e vire `unhandledRejection`. Cancelamento normal é via retorno `'cancelar'` de um callback — não feche recursos (ex.: `readline`) por baixo do loop.
 
 ## Detalhes não-óbvios (fáceis de quebrar)
 

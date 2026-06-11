@@ -14,6 +14,15 @@ import { CliSiTef, SiTefField, SiTefFunction } from '../src';
 
 const rl = readline.createInterface({ input, output });
 
+// Forma correta de cancelar: um flag que faz os callbacks retornarem 'cancelar'.
+// NÃO feche o readline no meio do fluxo — se a DLL pedir mais um comando, o
+// callback tocaria um readline fechado e lançaria ERR_USE_AFTER_CLOSE.
+let cancelado = false;
+process.on('SIGINT', () => {
+  cancelado = true;
+  console.log('\n(cancelamento solicitado — encerrando a transação...)');
+});
+
 async function main() {
   const tef = new CliSiTef({
     // Pasta com as DLLs do CliSiTef (obrigatório — não acompanham o pacote).
@@ -27,61 +36,67 @@ async function main() {
     numeroTerminal: process.env.SITEF_TERMINAL ?? 'AMB00001',
   });
 
-  const resultado = await tef.transacao(
-    { funcao: SiTefFunction.Credito, valor: 10.5, operador: 'CAIXA01' },
-    {
-      onMessage: (m) => console.log(`  [${m.target}] ${m.text}`),
-      onClear: () => {},
-      onMenuTitle: (t) => console.log(`  == ${t} ==`),
-      onField: (f) => console.log(`  (campo ${f.type}) = ${f.value}`),
+  try {
+    const resultado = await tef.transacao(
+      { funcao: SiTefFunction.Credito, valor: 10.5, operador: 'CAIXA01' },
+      {
+        onMessage: (m) => console.log(`  [${m.target}] ${m.text}`),
+        onClear: () => {},
+        onMenuTitle: (t) => console.log(`  == ${t} ==`),
+        onField: (f) => console.log(`  (campo ${f.type}) = ${f.value}`),
 
-      confirm: async (msg) => {
-        const r = (await rl.question(`${msg} [s/N] `)).trim().toLowerCase();
-        return r === 's' || r === 'sim';
+        confirm: async (msg) => {
+          if (cancelado) return 'cancelar';
+          const r = (await rl.question(`${msg} [s/N] `)).trim().toLowerCase();
+          return r === 's' || r === 'sim';
+        },
+
+        menu: async (req) => {
+          if (cancelado) return 'cancelar';
+          console.log('  Opções:');
+          req.opcoes.forEach((o) => console.log('   ', o));
+          const r = (await rl.question('Escolha (número, ou "c" p/ cancelar): ')).trim();
+          return r.toLowerCase() === 'c' ? 'cancelar' : r;
+        },
+
+        field: async (req) => {
+          if (cancelado) return 'cancelar';
+          const r = await rl.question(
+            `${req.prompt} (${req.tamanhoMinimo}-${req.tamanhoMaximo}; vazio = cancelar): `,
+          );
+          return r.length === 0 ? 'cancelar' : r;
+        },
+
+        waitKey: async (msg) => {
+          if (cancelado) return;
+          await rl.question(`${msg} [Enter] `);
+        },
+
+        interrupt: () => cancelado,
       },
+    );
 
-      menu: async (req) => {
-        console.log('  Opções:');
-        req.opcoes.forEach((o) => console.log('   ', o));
-        const r = (await rl.question('Escolha (número, ou "c" p/ cancelar): ')).trim();
-        return r.toLowerCase() === 'c' ? 'cancelar' : r;
-      },
+    console.log('\n=== RESULTADO ===');
+    console.log('retorno:', resultado.returnCode, '-', resultado.descricao);
 
-      field: async (req) => {
-        const r = await rl.question(
-          `${req.prompt} (${req.tamanhoMinimo}-${req.tamanhoMaximo}; vazio = cancelar): `,
-        );
-        return r.length === 0 ? 'cancelar' : r;
-      },
+    if (resultado.sucesso) {
+      console.log('NSU SiTef:', resultado.campo(SiTefField.NsuSiTef));
+      console.log('Autorização:', resultado.campo(SiTefField.CodigoAutorizacao));
+      console.log('Bandeira/Forma:', resultado.campo(SiTefField.FormaPagamentoTexto));
 
-      waitKey: async (msg) => {
-        await rl.question(`${msg} [Enter] `);
-      },
-
-      interrupt: () => false,
-    },
-  );
-
-  console.log('\n=== RESULTADO ===');
-  console.log('retorno:', resultado.returnCode, '-', resultado.descricao);
-
-  if (resultado.sucesso) {
-    console.log('NSU SiTef:', resultado.campo(SiTefField.NsuSiTef));
-    console.log('Autorização:', resultado.campo(SiTefField.CodigoAutorizacao));
-    console.log('Bandeira/Forma:', resultado.campo(SiTefField.FormaPagamentoTexto));
-
-    // Imprima o comprovante AQUI. Se a impressão deu certo, confirme:
-    resultado.confirmar();
-    console.log('Transação confirmada.');
-    // Caso a impressão falhe: resultado.desfazer();
+      // Imprima o comprovante AQUI. Se a impressão deu certo, confirme:
+      resultado.confirmar();
+      console.log('Transação confirmada.');
+      // Caso a impressão falhe: resultado.desfazer();
+    }
+  } finally {
+    // Só feche os recursos DEPOIS que a transação terminou (sucesso, erro ou cancel).
+    rl.close();
+    tef.close();
   }
-
-  rl.close();
-  tef.close();
 }
 
 main().catch((err) => {
   console.error(err);
-  rl.close();
   process.exit(1);
 });

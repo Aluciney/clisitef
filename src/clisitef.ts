@@ -183,115 +183,179 @@ export class CliSiTef {
 
         const cmd = comando[0] as SiTefCommand;
         const text = fromCBuffer(buffer);
-        continua = ContinuaNavegacao.Prossegue; // default para a próxima volta
-
-        switch (cmd) {
-          case SiTefCommand.GravaInformacao:
-            campos.push({ type: tipoCampo[0], value: text });
-            await handler.onField?.({ type: tipoCampo[0], value: text });
-            break;
-
-          case SiTefCommand.MensagemOperador:
-            await handler.onMessage?.({ target: 'operador', text });
-            break;
-          case SiTefCommand.MensagemCliente:
-            await handler.onMessage?.({ target: 'cliente', text });
-            break;
-          case SiTefCommand.MensagemAmbas:
-            await handler.onMessage?.({ target: 'ambas', text });
-            break;
-          case SiTefCommand.CabecalhoInfo:
-            await handler.onMessage?.({ target: 'operador', text, cabecalho: true });
-            break;
-
-          case SiTefCommand.TituloMenu:
-            await handler.onMenuTitle?.(text);
-            break;
-
-          case SiTefCommand.LimpaOperador:
-            await clear(handler, 'operador');
-            break;
-          case SiTefCommand.LimpaCliente:
-            await clear(handler, 'cliente');
-            break;
-          case SiTefCommand.LimpaAmbas:
-            await clear(handler, 'ambas');
-            break;
-          case SiTefCommand.LimpaTituloMenu:
-            await clear(handler, 'tituloMenu');
-            break;
-          case SiTefCommand.RemoveCabecalho:
-            await clear(handler, 'cabecalho');
-            break;
-
-          case SiTefCommand.ConfirmaSimNao: {
-            const ans = handler.confirm
-              ? await handler.confirm(text)
-              : ('cancelar' as ControlSignal);
-            if (isControl(ans)) {
-              continua = controlToContinua(ans);
-            } else {
-              writeCString(buffer, ans ? '1' : '0');
-            }
-            break;
-          }
-
-          case SiTefCommand.Menu:
-          case SiTefCommand.MenuIdentificado: {
-            const ans = handler.menu
-              ? await handler.menu({ command: cmd, raw: text, opcoes: parseMenu(text) })
-              : ('cancelar' as ControlSignal);
-            if (isControl(ans)) {
-              continua = controlToContinua(ans);
-            } else {
-              writeCString(buffer, String(ans));
-            }
-            break;
-          }
-
-          case SiTefCommand.ColetaAutomatica:
-            // Coleta automática (ex.: pinpad). Apenas prossegue.
-            break;
-
-          case SiTefCommand.LeCampo:
-          case SiTefCommand.LeCheque:
-          case SiTefCommand.LeMonetario:
-          case SiTefCommand.LeCodigoBarras:
-          case SiTefCommand.LeCampoMascarado: {
-            const ans = handler.field
-              ? await handler.field({
-                  command: cmd,
-                  prompt: text,
-                  tamanhoMinimo: tamMin[0],
-                  tamanhoMaximo: tamMax[0],
-                })
-              : ('cancelar' as ControlSignal);
-            if (isControl(ans)) {
-              continua = controlToContinua(ans);
-            } else {
-              writeCString(buffer, ans);
-            }
-            break;
-          }
-
-          case SiTefCommand.AguardaTecla:
-            await handler.waitKey?.(text);
-            break;
-
-          case SiTefCommand.PerguntaInterrompe: {
-            const interromper = handler.interrupt ? await handler.interrupt() : false;
-            writeCString(buffer, interromper ? '1' : '0');
-            break;
-          }
-
-          default:
-            // Comando não tratado: por especificação, basta prosseguir.
-            break;
+        try {
+          continua = await this.dispatchCommand(
+            cmd,
+            text,
+            tipoCampo,
+            tamMin,
+            tamMax,
+            buffer,
+            handler,
+            campos,
+          );
+        } catch (err) {
+          // Um callback do handler lançou exceção. Encerra o fluxo interativo de
+          // forma limpa (para não deixar a transação pendente no SiTef) e propaga
+          // um erro claro, em vez de vazar no meio do loop como unhandledRejection.
+          this.abortInteractive(buffer);
+          const wrapped = new Error(
+            `Erro em um callback do InteractionHandler durante a transação: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          );
+          (wrapped as Error & { cause?: unknown }).cause = err;
+          throw wrapped;
         }
       }
     }
 
     return this.buildResult(ret, campos);
+  }
+
+  /**
+   * Despacha um comando do loop interativo para o callback correspondente do
+   * handler. Retorna o valor de navegação (`continua`) para a próxima volta.
+   */
+  private async dispatchCommand(
+    cmd: SiTefCommand,
+    text: string,
+    tipoCampo: Int32Array,
+    tamMin: Int16Array,
+    tamMax: Int16Array,
+    buffer: Buffer,
+    handler: InteractionHandler,
+    campos: Array<{ type: number; value: string }>,
+  ): Promise<number> {
+    let continua: number = ContinuaNavegacao.Prossegue;
+    switch (cmd) {
+      case SiTefCommand.GravaInformacao:
+        campos.push({ type: tipoCampo[0], value: text });
+        await handler.onField?.({ type: tipoCampo[0], value: text });
+        break;
+
+      case SiTefCommand.MensagemOperador:
+        await handler.onMessage?.({ target: 'operador', text });
+        break;
+      case SiTefCommand.MensagemCliente:
+        await handler.onMessage?.({ target: 'cliente', text });
+        break;
+      case SiTefCommand.MensagemAmbas:
+        await handler.onMessage?.({ target: 'ambas', text });
+        break;
+      case SiTefCommand.CabecalhoInfo:
+        await handler.onMessage?.({ target: 'operador', text, cabecalho: true });
+        break;
+
+      case SiTefCommand.TituloMenu:
+        await handler.onMenuTitle?.(text);
+        break;
+
+      case SiTefCommand.LimpaOperador:
+        await clear(handler, 'operador');
+        break;
+      case SiTefCommand.LimpaCliente:
+        await clear(handler, 'cliente');
+        break;
+      case SiTefCommand.LimpaAmbas:
+        await clear(handler, 'ambas');
+        break;
+      case SiTefCommand.LimpaTituloMenu:
+        await clear(handler, 'tituloMenu');
+        break;
+      case SiTefCommand.RemoveCabecalho:
+        await clear(handler, 'cabecalho');
+        break;
+
+      case SiTefCommand.ConfirmaSimNao: {
+        const ans = handler.confirm
+          ? await handler.confirm(text)
+          : ('cancelar' as ControlSignal);
+        if (isControl(ans)) {
+          continua = controlToContinua(ans);
+        } else {
+          writeCString(buffer, ans ? '1' : '0');
+        }
+        break;
+      }
+
+      case SiTefCommand.Menu:
+      case SiTefCommand.MenuIdentificado: {
+        const ans = handler.menu
+          ? await handler.menu({ command: cmd, raw: text, opcoes: parseMenu(text) })
+          : ('cancelar' as ControlSignal);
+        if (isControl(ans)) {
+          continua = controlToContinua(ans);
+        } else {
+          writeCString(buffer, String(ans));
+        }
+        break;
+      }
+
+      case SiTefCommand.ColetaAutomatica:
+        // Coleta automática (ex.: pinpad). Apenas prossegue.
+        break;
+
+      case SiTefCommand.LeCampo:
+      case SiTefCommand.LeCheque:
+      case SiTefCommand.LeMonetario:
+      case SiTefCommand.LeCodigoBarras:
+      case SiTefCommand.LeCampoMascarado: {
+        const ans = handler.field
+          ? await handler.field({
+              command: cmd,
+              prompt: text,
+              tamanhoMinimo: tamMin[0],
+              tamanhoMaximo: tamMax[0],
+            })
+          : ('cancelar' as ControlSignal);
+        if (isControl(ans)) {
+          continua = controlToContinua(ans);
+        } else {
+          writeCString(buffer, ans);
+        }
+        break;
+      }
+
+      case SiTefCommand.AguardaTecla:
+        await handler.waitKey?.(text);
+        break;
+
+      case SiTefCommand.PerguntaInterrompe: {
+        const interromper = handler.interrupt ? await handler.interrupt() : false;
+        writeCString(buffer, interromper ? '1' : '0');
+        break;
+      }
+
+      default:
+        // Comando não tratado: por especificação, basta prosseguir.
+        break;
+    }
+    return continua;
+  }
+
+  /**
+   * Encerra o fluxo interativo em andamento de forma limpa, enviando o sinal
+   * `Encerra` até a DLL parar de pedir continuação. Evita deixar a transação
+   * pendente no SiTef quando o loop é abortado (ex.: callback lançou exceção).
+   */
+  private abortInteractive(buffer: Buffer): void {
+    for (let i = 0; i < 100; i++) {
+      const comando = new Int32Array(1);
+      const tipoCampo = new Int32Array(1);
+      const tamMin = new Int16Array(1);
+      const tamMax = new Int16Array(1);
+      const r = this.lib.fn.ContinuaFuncaoSiTefInterativo(
+        comando,
+        tipoCampo,
+        tamMin,
+        tamMax,
+        buffer,
+        BUFFER_SIZE,
+        ContinuaNavegacao.Encerra,
+      );
+      if (r !== RET_CONTINUA) break;
+    }
   }
 
   private buildResult(

@@ -1,4 +1,4 @@
-# clisitef
+# clisitef-dll
 
 Biblioteca **Node.js + TypeScript** para integração TEF via **CliSiTef** (Software Express),
 usando [`koffi`](https://koffi.dev) (FFI) para chamar as DLLs nativas. Carrega

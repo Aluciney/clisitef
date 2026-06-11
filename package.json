@@ -1,5 +1,5 @@
 {
-  "name": "clisitef",
+  "name": "clisitef-dll",
   "version": "0.1.0",
   "description": "Biblioteca Node.js/TypeScript para integração TEF via CliSiTef (Software Express) usando koffi (FFI). Carrega a DLL de 32 ou 64 bits conforme a arquitetura do processo e oferece controle completo do fluxo interativo de pagamento com a maquineta/pinpad.",
   "main": "dist/index.js",
